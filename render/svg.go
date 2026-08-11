@@ -15,7 +15,8 @@ import (
 )
 
 // SVG renders page pageIdx to an SVG string: a base64-PNG background image plus
-// one traced, filled path per distinct ink shade present.
+// one traced, filled path per palette color (black/darkgray/gray/white),
+// matching supernote-tool.
 func SVG(nb *notebook.Notebook, pageIdx int, opts Options) (string, error) {
 	if pageIdx < 0 || pageIdx >= len(nb.Pages) {
 		return "", fmt.Errorf("page %d out of range (0..%d)", pageIdx, len(nb.Pages)-1)
@@ -50,7 +51,11 @@ func SVG(nb *notebook.Notebook, pageIdx int, opts Options) (string, error) {
 	fmt.Fprintf(&b, `<image x="0" y="0" width="%d" height="%d" xlink:href="data:image/png;base64,%s"/>`+"\n",
 		w, h, bgPNG)
 
-	for _, val := range inkShades(inkImg, decoder.DefaultPalette.Transparent) {
+	// Trace the fixed 4-color palette by exact match, in supernote-tool's order
+	// (black, darkgray, gray, white). Intermediate high-resolution grayscale
+	// shades collapse onto these, so strokes render as crisp near-solid ink.
+	pal := decoder.DefaultPalette
+	for _, val := range []byte{pal.Black, pal.DarkGray, pal.Gray, pal.White} {
 		contours, err := trace.Trace(inkImg, func(v byte) bool { return v == val })
 		if err != nil {
 			return "", err
@@ -62,29 +67,6 @@ func SVG(nb *notebook.Notebook, pageIdx int, opts Options) (string, error) {
 	}
 	b.WriteString("</svg>\n")
 	return b.String(), nil
-}
-
-// minShadeArea is the smallest total pixel count a shade needs to be worth
-// tracing. potrace removes speckles of size <= 2 (its default turd size), so a
-// shade with fewer pixels can never produce a path; skipping them avoids a
-// full-bitmap trace pass per noise value on high-resolution grayscale pages.
-const minShadeArea = 3
-
-// inkShades returns the distinct non-transparent pixel values with enough area
-// to render, sorted ascending (darkest first). High-resolution grayscale pages
-// carry many intermediate levels; each meaningful one becomes its own path.
-func inkShades(img *image.Gray, transparent byte) []byte {
-	var count [256]int
-	for _, v := range img.Pix {
-		count[v]++
-	}
-	var vals []byte
-	for v := 0; v < 256; v++ {
-		if byte(v) != transparent && count[v] >= minShadeArea {
-			vals = append(vals, byte(v))
-		}
-	}
-	return vals
 }
 
 // onlyBG selects the background layer.
