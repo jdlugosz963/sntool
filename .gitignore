@@ -1,0 +1,7 @@
+# Built binary
+/sntool
+
+# Go
+*.exe
+*.test
+*.out
