@@ -5,6 +5,8 @@
 package notebook
 
 import (
+	"encoding/base64"
+	"path"
 	"strconv"
 	"strings"
 
@@ -201,21 +203,91 @@ type Keyword struct{ Annotation }
 // Text returns the decoded keyword text (KEYWORD).
 func (k *Keyword) Text() string { return k.Metadata.Get("KEYWORD") }
 
-// Link is a tap-target region pointing at another page or note.
+// LinkKind classifies a link's destination, decoded from the footer LINKTYPE.
+// Only note/file/web are known device values; any other int is LinkUnknown but
+// its numeric value is preserved (String reports "unknown").
+type LinkKind int
+
+const (
+	LinkUnknown LinkKind = 0
+	LinkNote    LinkKind = 1 // another .note (internal jump when target == own FileID)
+	LinkFile    LinkKind = 2 // non-note document on device (pdf, epub, …)
+	LinkWeb     LinkKind = 4 // web URL (http/https)
+)
+
+// String returns the kind's stable label ("note"/"file"/"web"/"unknown").
+func (k LinkKind) String() string {
+	switch k {
+	case LinkNote:
+		return "note"
+	case LinkFile:
+		return "file"
+	case LinkWeb:
+		return "web"
+	default:
+		return "unknown"
+	}
+}
+
+// Link is a tap-target region pointing at another page, note, document or URL.
 type Link struct{ Annotation }
 
 // Rect returns the link's bounding rectangle (LINKRECT).
 func (l *Link) Rect() (Rect, bool) { return parseRectCSV(l.Metadata.Get("LINKRECT")) }
 
+// Kind classifies the link's destination (LINKTYPE). Unrecognised ints are kept
+// as-is (comparing unequal to the known constants) rather than clamped.
+func (l *Link) Kind() LinkKind {
+	v, _ := strconv.Atoi(l.Metadata.Get("LINKTYPE"))
+	return LinkKind(v)
+}
+
 // TargetPageID returns the destination page id (PAGEID), stable across reorder.
+// Only meaningful for note links; file/web links carry the literal "none".
 func (l *Link) TargetPageID() string { return l.Metadata.Get("PAGEID") }
 
 // TargetFileID returns the destination file id (LINKFILEID). It equals the
-// notebook's FileID for an internal link.
+// notebook's FileID for an internal note link; file/web links carry "none".
 func (l *Link) TargetFileID() string { return l.Metadata.Get("LINKFILEID") }
 
 // FilePathB64 returns the base64-encoded on-device path or URL (LINKFILE).
 func (l *Link) FilePathB64() string { return l.Metadata.Get("LINKFILE") }
+
+// Target decodes LINKFILE into the raw destination: an on-device path for note
+// and file links, or the verbatim URL for a web link. "" when absent/undecodable.
+func (l *Link) Target() string { return decodeB64(l.FilePathB64()) }
+
+// Name is the link's human label, per kind: the full URL for a web link, the
+// file basename with extension for a document (e.g. "Book.pdf"), or the note
+// name (basename without the .note extension) for a note link. "" when the
+// destination is absent/undecodable.
+func (l *Link) Name() string {
+	t := l.Target()
+	if t == "" {
+		return ""
+	}
+	switch l.Kind() {
+	case LinkWeb:
+		return t
+	case LinkNote:
+		b := path.Base(t)
+		return strings.TrimSuffix(b, path.Ext(b))
+	default: // file and unknown: keep the basename (with extension)
+		return path.Base(t)
+	}
+}
+
+// decodeB64 standard-base64-decodes s, returning "" on empty or undecodable input.
+func decodeB64(s string) string {
+	if s == "" {
+		return ""
+	}
+	raw, err := base64.StdEncoding.DecodeString(s)
+	if err != nil {
+		return ""
+	}
+	return string(raw)
+}
 
 // parseRectCSV parses a "left,top,width,height" string into a Rect.
 func parseRectCSV(s string) (Rect, bool) {

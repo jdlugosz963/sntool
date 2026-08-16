@@ -1,11 +1,5 @@
 package notebook
 
-import (
-	"encoding/base64"
-	"path"
-	"strings"
-)
-
 // View is a clean, JSON-serializable projection of a Notebook's metadata, with
 // titles/keywords/links attached to the pages they belong to. It is the shape
 // emitted by `sntool analyze`.
@@ -48,6 +42,8 @@ type KeywordView struct {
 // LinkView is a link target.
 type LinkView struct {
 	Rect         Rect   `json:"rect"`
+	Kind         string `json:"kind"`             // "note" | "file" | "web" | "unknown"
+	Target       string `json:"target,omitempty"` // decoded LINKFILE: device path or URL
 	TargetPageID string `json:"targetPageId,omitempty"`
 	TargetFileID string `json:"targetFileId,omitempty"`
 	Internal     bool   `json:"internal"`
@@ -103,29 +99,21 @@ func (n *Notebook) View() View {
 			continue
 		}
 		r, _ := l.Rect()
-		p.Links = append(p.Links, LinkView{
-			Rect:         r,
-			TargetPageID: l.TargetPageID(),
-			TargetFileID: l.TargetFileID(),
-			Internal:     l.TargetFileID() == n.FileID(),
-			Name:         LinkName(l.FilePathB64()),
-		})
+		lv := LinkView{
+			Rect:   r,
+			Kind:   l.Kind().String(),
+			Target: l.Target(),
+			Name:   l.Name(),
+		}
+		// PAGEID/LINKFILEID only carry a real target for note links; file/web
+		// links store the literal "none", so keep them note-only.
+		if l.Kind() == LinkNote {
+			lv.TargetPageID = l.TargetPageID()
+			lv.TargetFileID = l.TargetFileID()
+			lv.Internal = l.TargetFileID() == n.FileID()
+		}
+		p.Links = append(p.Links, lv)
 	}
 	v.Pages = pages
 	return v
-}
-
-// LinkName decodes a base64 LINKFILE (an on-device path like
-// "/storage/emulated/0/Note/linked-note.note") into the bare note name
-// "linked-note". It returns "" for empty or undecodable input.
-func LinkName(b64 string) string {
-	if b64 == "" {
-		return ""
-	}
-	raw, err := base64.StdEncoding.DecodeString(b64)
-	if err != nil {
-		return ""
-	}
-	base := path.Base(string(raw))
-	return strings.TrimSuffix(base, path.Ext(base))
 }
