@@ -44,10 +44,11 @@ type LinkView struct {
 	Rect         Rect   `json:"rect"`
 	Kind         string `json:"kind"`             // "note" | "file" | "web" | "unknown"
 	Target       string `json:"target,omitempty"` // decoded LINKFILE: device path or URL
-	TargetPageID string `json:"targetPageId,omitempty"`
-	TargetFileID string `json:"targetFileId,omitempty"`
-	Internal     bool   `json:"internal"`
-	Name         string `json:"name,omitempty"`
+	TargetPageID  string `json:"targetPageId,omitempty"`
+	TargetFileID  string `json:"targetFileId,omitempty"`
+	TargetDocPage *int   `json:"targetDocPage,omitempty"` // 0-based page in the linked document (file links only)
+	Internal      bool   `json:"internal"`
+	Name          string `json:"name,omitempty"`
 }
 
 // View builds the serializable projection of the notebook.
@@ -111,6 +112,12 @@ func (n *Notebook) View() View {
 			lv.TargetPageID = l.TargetPageID()
 			lv.TargetFileID = l.TargetFileID()
 			lv.Internal = l.TargetFileID() == n.FileID()
+		}
+		// For file links (pdf/epub) the target page inside the document is the
+		// only page indicator; OBJPAGE holds it (0-based).
+		if l.Kind() == LinkFile {
+			p := l.TargetDocPage()
+			lv.TargetDocPage = &p
 		}
 		p.Links = append(p.Links, lv)
 	}

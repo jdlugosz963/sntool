@@ -27,18 +27,20 @@ func TestLinkKindTargetName(t *testing.T) {
 		wantStr  string
 		wantTgt  string
 		wantName string
+		wantPage int
 	}{
 		{
 			name:     "web url",
-			meta:     map[string]string{"LINKTYPE": "4", "LINKFILE": b64("https://example.com"), "LINKFILEID": "none", "PAGEID": "none"},
+			meta:     map[string]string{"LINKTYPE": "4", "LINKFILE": b64("https://example.com"), "LINKFILEID": "none", "PAGEID": "none", "OBJPAGE": "0"},
 			wantKind: LinkWeb, wantStr: "web",
 			wantTgt: "https://example.com", wantName: "https://example.com",
 		},
 		{
 			name:     "file pdf keeps extension",
-			meta:     map[string]string{"LINKTYPE": "2", "LINKFILE": b64("/storage/emulated/0/Document/sub/Some Book.pdf"), "LINKFILEID": "none", "PAGEID": "none"},
+			meta:     map[string]string{"LINKTYPE": "2", "LINKFILE": b64("/storage/emulated/0/Document/sub/Some Book.pdf"), "LINKFILEID": "none", "PAGEID": "none", "OBJPAGE": "184"},
 			wantKind: LinkFile, wantStr: "file",
 			wantTgt: "/storage/emulated/0/Document/sub/Some Book.pdf", wantName: "Some Book.pdf",
+			wantPage: 184,
 		},
 		{
 			name:     "file epub keeps extension",
@@ -80,6 +82,9 @@ func TestLinkKindTargetName(t *testing.T) {
 			if got := l.Name(); got != c.wantName {
 				t.Errorf("Name() = %q, want %q", got, c.wantName)
 			}
+			if got := l.TargetDocPage(); got != c.wantPage {
+				t.Errorf("TargetDocPage() = %d, want %d", got, c.wantPage)
+			}
 		})
 	}
 }
@@ -100,12 +105,13 @@ func TestViewLinks(t *testing.T) {
 	}
 	internal := mk(map[string]string{"LINKTYPE": "1", "LINKFILE": b64("/Note/self.note"), "LINKFILEID": ownID, "PAGEID": "P0", "LINKRECT": "0,0,1,1"})
 	external := mk(map[string]string{"LINKTYPE": "1", "LINKFILE": b64("/Note/other.note"), "LINKFILEID": "FOTHER", "PAGEID": "P9", "LINKRECT": "0,0,1,1"})
-	web := mk(map[string]string{"LINKTYPE": "4", "LINKFILE": b64("https://example.com"), "LINKFILEID": "none", "PAGEID": "none", "LINKRECT": "0,0,1,1"})
-	n.Links = []*Link{internal, external, web}
+	web := mk(map[string]string{"LINKTYPE": "4", "LINKFILE": b64("https://example.com"), "LINKFILEID": "none", "PAGEID": "none", "OBJPAGE": "0", "LINKRECT": "0,0,1,1"})
+	file := mk(map[string]string{"LINKTYPE": "2", "LINKFILE": b64("/Document/Book.pdf"), "LINKFILEID": "none", "PAGEID": "none", "OBJPAGE": "184", "LINKRECT": "0,0,1,1"})
+	n.Links = []*Link{internal, external, web, file}
 
 	v := n.View()
-	if len(v.Pages) != 1 || len(v.Pages[0].Links) != 3 {
-		t.Fatalf("want 1 page with 3 links, got %d pages", len(v.Pages))
+	if len(v.Pages) != 1 || len(v.Pages[0].Links) != 4 {
+		t.Fatalf("want 1 page with 4 links, got %d pages", len(v.Pages))
 	}
 	got := v.Pages[0].Links
 
@@ -123,5 +129,16 @@ func TestViewLinks(t *testing.T) {
 	}
 	if got[2].TargetFileID != "" || got[2].TargetPageID != "" {
 		t.Errorf("web link leaked note-only fields: fileID=%q pageID=%q", got[2].TargetFileID, got[2].TargetPageID)
+	}
+	// TargetDocPage is set only for file links; note/web links leave it nil.
+	if got[0].TargetDocPage != nil || got[1].TargetDocPage != nil || got[2].TargetDocPage != nil {
+		t.Errorf("non-file link leaked TargetDocPage: note=%v external=%v web=%v",
+			got[0].TargetDocPage, got[1].TargetDocPage, got[2].TargetDocPage)
+	}
+	if got[3].Kind != "file" || got[3].TargetDocPage == nil || *got[3].TargetDocPage != 184 {
+		t.Errorf("file link = %+v (TargetDocPage=%v)", got[3], got[3].TargetDocPage)
+	}
+	if got[3].Name != "Book.pdf" {
+		t.Errorf("file link name = %q, want Book.pdf", got[3].Name)
 	}
 }

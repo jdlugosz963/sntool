@@ -250,6 +250,15 @@ func (l *Link) TargetPageID() string { return l.Metadata.Get("PAGEID") }
 // notebook's FileID for an internal note link; file/web links carry "none".
 func (l *Link) TargetFileID() string { return l.Metadata.Get("LINKFILEID") }
 
+// TargetDocPage returns the 0-based page within the linked external document
+// (OBJPAGE). Meaningful only for file links, where PAGEID/LINKFILEID are "none"
+// and OBJPAGE is the sole page indicator. For note links this value is volatile
+// (recomputed on reorder) — prefer TargetPageID; web links carry 0.
+func (l *Link) TargetDocPage() int {
+	v, _ := strconv.Atoi(l.Metadata.Get("OBJPAGE"))
+	return v
+}
+
 // FilePathB64 returns the base64-encoded on-device path or URL (LINKFILE).
 func (l *Link) FilePathB64() string { return l.Metadata.Get("LINKFILE") }
 
