@@ -50,7 +50,7 @@ func TestLinkKindTargetName(t *testing.T) {
 		},
 		{
 			name:     "note strips .note",
-			meta:     map[string]string{"LINKTYPE": "1", "LINKFILE": b64("/storage/emulated/0/Note/linked-note.note"), "LINKFILEID": "F123", "PAGEID": "P1"},
+			meta:     map[string]string{"LINKTYPE": "0", "LINKFILE": b64("/storage/emulated/0/Note/linked-note.note"), "LINKFILEID": "F123", "PAGEID": "P1"},
 			wantKind: LinkNote, wantStr: "note",
 			wantTgt: "/storage/emulated/0/Note/linked-note.note", wantName: "linked-note",
 		},
@@ -59,6 +59,12 @@ func TestLinkKindTargetName(t *testing.T) {
 			meta:     map[string]string{"LINKFILE": b64("/storage/emulated/0/x/y.bin")},
 			wantKind: LinkUnknown, wantStr: "unknown",
 			wantTgt: "/storage/emulated/0/x/y.bin", wantName: "y.bin",
+		},
+		{
+			name:     "linktype 1 is unknown, not note",
+			meta:     map[string]string{"LINKTYPE": "1", "LINKFILE": b64("/storage/emulated/0/Note/x.note")},
+			wantKind: LinkKind(1), wantStr: "unknown",
+			wantTgt: "/storage/emulated/0/Note/x.note", wantName: "x.note",
 		},
 		{
 			name:     "empty linkfile yields empty name",
@@ -103,8 +109,8 @@ func TestViewLinks(t *testing.T) {
 		l.PageNumber = 0
 		return l
 	}
-	internal := mk(map[string]string{"LINKTYPE": "1", "LINKFILE": b64("/Note/self.note"), "LINKFILEID": ownID, "PAGEID": "P0", "LINKRECT": "0,0,1,1"})
-	external := mk(map[string]string{"LINKTYPE": "1", "LINKFILE": b64("/Note/other.note"), "LINKFILEID": "FOTHER", "PAGEID": "P9", "LINKRECT": "0,0,1,1"})
+	internal := mk(map[string]string{"LINKTYPE": "0", "LINKFILE": b64("/Note/self.note"), "LINKFILEID": ownID, "PAGEID": "P0", "LINKRECT": "0,0,1,1"})
+	external := mk(map[string]string{"LINKTYPE": "0", "LINKFILE": b64("/Note/other.note"), "LINKFILEID": "FOTHER", "PAGEID": "P9", "LINKRECT": "0,0,1,1"})
 	web := mk(map[string]string{"LINKTYPE": "4", "LINKFILE": b64("https://example.com"), "LINKFILEID": "none", "PAGEID": "none", "OBJPAGE": "0", "LINKRECT": "0,0,1,1"})
 	file := mk(map[string]string{"LINKTYPE": "2", "LINKFILE": b64("/Document/Book.pdf"), "LINKFILEID": "none", "PAGEID": "none", "OBJPAGE": "184", "LINKRECT": "0,0,1,1"})
 	n.Links = []*Link{internal, external, web, file}

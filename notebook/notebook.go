@@ -204,15 +204,16 @@ type Keyword struct{ Annotation }
 func (k *Keyword) Text() string { return k.Metadata.Get("KEYWORD") }
 
 // LinkKind classifies a link's destination, decoded from the footer LINKTYPE.
-// Only note/file/web are known device values; any other int is LinkUnknown but
-// its numeric value is preserved (String reports "unknown").
+// Only note/file/web are known device values (the device writes 0 for a note
+// link); any other int is unknown but its numeric value is preserved (String
+// reports "unknown"). An absent/unparsable LINKTYPE is LinkUnknown.
 type LinkKind int
 
 const (
-	LinkUnknown LinkKind = 0
-	LinkNote    LinkKind = 1 // another .note (internal jump when target == own FileID)
-	LinkFile    LinkKind = 2 // non-note document on device (pdf, epub, …)
-	LinkWeb     LinkKind = 4 // web URL (http/https)
+	LinkUnknown LinkKind = -1 // absent/unparsable LINKTYPE (never written by the device)
+	LinkNote    LinkKind = 0  // another .note (internal jump when target == own FileID)
+	LinkFile    LinkKind = 2  // non-note document on device (pdf, epub, …)
+	LinkWeb     LinkKind = 4  // web URL (http/https)
 )
 
 // String returns the kind's stable label ("note"/"file"/"web"/"unknown").
@@ -236,9 +237,13 @@ type Link struct{ Annotation }
 func (l *Link) Rect() (Rect, bool) { return parseRectCSV(l.Metadata.Get("LINKRECT")) }
 
 // Kind classifies the link's destination (LINKTYPE). Unrecognised ints are kept
-// as-is (comparing unequal to the known constants) rather than clamped.
+// as-is (comparing unequal to the known constants) rather than clamped; an
+// absent/unparsable one is LinkUnknown, never mistaken for the note value 0.
 func (l *Link) Kind() LinkKind {
-	v, _ := strconv.Atoi(l.Metadata.Get("LINKTYPE"))
+	v, err := strconv.Atoi(l.Metadata.Get("LINKTYPE"))
+	if err != nil {
+		return LinkUnknown
+	}
 	return LinkKind(v)
 }
 
