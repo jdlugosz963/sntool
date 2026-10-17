@@ -41,9 +41,9 @@ type KeywordView struct {
 
 // LinkView is a link target.
 type LinkView struct {
-	Rect         Rect   `json:"rect"`
-	Kind         string `json:"kind"`             // "note" | "file" | "web" | "unknown"
-	Target       string `json:"target,omitempty"` // decoded LINKFILE: device path or URL
+	Rect          Rect   `json:"rect"`
+	Kind          string `json:"kind"`             // "note" | "file" | "web" | "unknown"
+	Target        string `json:"target,omitempty"` // decoded LINKFILE: device path or URL
 	TargetPageID  string `json:"targetPageId,omitempty"`
 	TargetFileID  string `json:"targetFileId,omitempty"`
 	TargetDocPage *int   `json:"targetDocPage,omitempty"` // 0-based page in the linked document (file links only)
@@ -107,9 +107,11 @@ func (n *Notebook) View() View {
 			Name:   l.Name(),
 		}
 		// PAGEID/LINKFILEID only carry a real target for note links; file/web
-		// links store the literal "none", so keep them note-only.
-		if l.Kind() == LinkNote {
-			lv.TargetPageID = l.TargetPageID()
+		// links (and a whole-note link's PAGEID) store the literal "none".
+		if l.Kind().IsNote() {
+			if l.Kind() == LinkNote {
+				lv.TargetPageID = l.TargetPageID()
+			}
 			lv.TargetFileID = l.TargetFileID()
 			lv.Internal = l.TargetFileID() == n.FileID()
 		}

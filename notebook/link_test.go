@@ -61,10 +61,10 @@ func TestLinkKindTargetName(t *testing.T) {
 			wantTgt: "/storage/emulated/0/x/y.bin", wantName: "y.bin",
 		},
 		{
-			name:     "linktype 1 is unknown, not note",
-			meta:     map[string]string{"LINKTYPE": "1", "LINKFILE": b64("/storage/emulated/0/Note/x.note")},
-			wantKind: LinkKind(1), wantStr: "unknown",
-			wantTgt: "/storage/emulated/0/Note/x.note", wantName: "x.note",
+			name:     "linktype 1 is a whole-note link",
+			meta:     map[string]string{"LINKTYPE": "1", "LINKFILE": b64("/storage/emulated/0/Note/x.note"), "LINKFILEID": "F123", "PAGEID": "none"},
+			wantKind: LinkNoteWhole, wantStr: "note",
+			wantTgt: "/storage/emulated/0/Note/x.note", wantName: "x",
 		},
 		{
 			name:     "empty linkfile yields empty name",

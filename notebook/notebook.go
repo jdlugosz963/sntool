@@ -204,26 +204,32 @@ type Keyword struct{ Annotation }
 func (k *Keyword) Text() string { return k.Metadata.Get("KEYWORD") }
 
 // LinkKind classifies a link's destination, decoded from the footer LINKTYPE.
-// Only note/file/web are known device values (the device writes 0 for a note
-// link); any other int is unknown but its numeric value is preserved (String
-// reports "unknown"). An absent/unparsable LINKTYPE is LinkUnknown.
+// Only note/file/web are known device values (the device writes 0 for a link to
+// a note page and 1 for a link to a whole note); any other int is unknown but its
+// numeric value is preserved (String reports "unknown"). An absent/unparsable
+// LINKTYPE is LinkUnknown.
 type LinkKind int
 
 const (
-	LinkUnknown LinkKind = -1 // absent/unparsable LINKTYPE (never written by the device)
-	LinkNote    LinkKind = 0  // another .note (internal jump when target == own FileID)
-	LinkFile    LinkKind = 2  // non-note document on device (pdf, epub, …)
-	LinkWeb     LinkKind = 4  // web URL (http/https)
+	LinkUnknown   LinkKind = -1 // absent/unparsable LINKTYPE (never written by the device)
+	LinkNote      LinkKind = 0  // a page of a .note (internal jump when target == own FileID)
+	LinkNoteWhole LinkKind = 1  // a whole .note: LINKFILEID set, PAGEID is "none"
+	LinkFile      LinkKind = 2  // non-note document on device (pdf, epub, …)
+	LinkWeb       LinkKind = 4  // web URL (http/https)
 )
 
-// String returns the kind's stable label ("note"/"file"/"web"/"unknown").
+// IsNote reports whether the link targets a .note, a page of it or the whole note.
+func (k LinkKind) IsNote() bool { return k == LinkNote || k == LinkNoteWhole }
+
+// String returns the kind's stable label ("note"/"file"/"web"/"unknown"); both
+// note variants are "note" (a whole-note link just has no target page).
 func (k LinkKind) String() string {
-	switch k {
-	case LinkNote:
+	switch {
+	case k.IsNote():
 		return "note"
-	case LinkFile:
+	case k == LinkFile:
 		return "file"
-	case LinkWeb:
+	case k == LinkWeb:
 		return "web"
 	default:
 		return "unknown"
@@ -248,7 +254,8 @@ func (l *Link) Kind() LinkKind {
 }
 
 // TargetPageID returns the destination page id (PAGEID), stable across reorder.
-// Only meaningful for note links; file/web links carry the literal "none".
+// Only meaningful for page note links; whole-note and file/web links carry the
+// literal "none".
 func (l *Link) TargetPageID() string { return l.Metadata.Get("PAGEID") }
 
 // TargetFileID returns the destination file id (LINKFILEID). It equals the
@@ -280,10 +287,10 @@ func (l *Link) Name() string {
 	if t == "" {
 		return ""
 	}
-	switch l.Kind() {
-	case LinkWeb:
+	switch k := l.Kind(); {
+	case k == LinkWeb:
 		return t
-	case LinkNote:
+	case k.IsNote():
 		b := path.Base(t)
 		return strings.TrimSuffix(b, path.Ext(b))
 	default: // file and unknown: keep the basename (with extension)
